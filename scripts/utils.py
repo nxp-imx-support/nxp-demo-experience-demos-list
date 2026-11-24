@@ -60,11 +60,11 @@ def download_file(file_name):
         path = DOWNLOAD_FOLDER + "/" + file_name
     else:
         out = subprocess.getstatusoutput(
-            "wget -O  /opt/gopoint-apps/downloads/" + file_name + " " + url
+            "wget -U bot-traffic@wikimedia.org -O /opt/gopoint-apps/downloads/" + file_name + " " + url
         )[0]
         if out != 0:
             out = subprocess.getstatusoutput(
-                "wget -O  /opt/gopoint-apps/downloads/" + file_name + " " + alt_url
+                "wget -U bot-traffic@wikimedia.org -O /opt/gopoint-apps/downloads/" + file_name + " " + alt_url
             )[0]
         if out != 0:
             return -2
@@ -111,6 +111,10 @@ def get_video_devices():
     if not Gst.is_initialized():
         Gst.init(None)
 
+    _libcam_factory = Gst.DeviceProviderFactory.find("libcameraprovider")
+    if _libcam_factory is not None:
+        _libcam_factory.set_rank(0)
+
     monitor = Gst.DeviceMonitor()
     monitor.add_filter("Video/Source")
     monitor.start()
@@ -138,7 +142,63 @@ def get_video_devices():
             cameras.append(path)
 
     monitor.stop()
-    return sorted(cameras)
+
+    # Restore the factory rank so other code that starts its own DeviceMonitor
+    # later (e.g. GStreamer pipeline elements) is not permanently affected.
+    if _libcam_factory is not None:
+        _libcam_factory.set_rank(Gst.Rank.PRIMARY)
+
+    if cameras:
+        return sorted(cameras)
+
+    return sorted(run_check())
+
+
+def _get_video_resolutions_v4l2(device_path):
+    """
+    Query supported resolutions from v4l2-ctl --list-formats-ext.
+    """
+    try:
+        output = subprocess.getoutput(
+            "v4l2-ctl -d " + device_path + " --list-formats-ext 2>/dev/null"
+        )
+    except Exception:
+        return []
+
+    modes = set()
+    width = height = None
+    for line in output.splitlines():
+        stripped = line.strip()
+        # "Size: Discrete 640x480"
+        if stripped.startswith("Size: Discrete "):
+            try:
+                dims = stripped.split()[2]
+                w_str, h_str = dims.split("x")
+                width, height = int(w_str), int(h_str)
+            except (IndexError, ValueError):
+                width = height = None
+        # "Interval: Discrete 0.033s (30.000 fps)"
+        elif stripped.startswith("Interval: Discrete") and width and height:
+            try:
+                fps_val = float(stripped.split("(")[1].split()[0])
+                fps = int(fps_val)
+                if fps > 0:
+                    modes.add((width, height, fps))
+            except (IndexError, ValueError):
+                pass
+
+    # Apply the same de-duplication and ordering logic as get_video_resolutions().
+    fastest = {}
+    for w, h, f in modes:
+        key = (w, h)
+        if f > fastest.get(key, 0):
+            fastest[key] = f
+    ordered = sorted(
+        ((w, h, f) for (w, h), f in fastest.items()),
+        key=lambda m: (m[2] >= MIN_USABLE_FPS, m[0] * m[1], m[2]),
+        reverse=True,
+    )
+    return ["{}x{}@{}".format(w, h, f) for w, h, f in ordered]
 
 
 def get_video_resolutions(device_path):
@@ -182,10 +242,15 @@ def get_video_resolutions(device_path):
         gi.require_version("Gst", "1.0")
         from gi.repository import Gst
     except (ImportError, ValueError):
-        return []
+        # GStreamer Python bindings unavailable; query the driver directly.
+        return _get_video_resolutions_v4l2(device_path)
 
     if not Gst.is_initialized():
         Gst.init(None)
+
+    _libcam_factory = Gst.DeviceProviderFactory.find("libcameraprovider")
+    if _libcam_factory is not None:
+        _libcam_factory.set_rank(0)
 
     monitor = Gst.DeviceMonitor()
     monitor.add_filter("Video/Source")
@@ -228,6 +293,12 @@ def get_video_resolutions(device_path):
             modes.add((width, height, fps))
 
     monitor.stop()
+
+    if _libcam_factory is not None:
+        _libcam_factory.set_rank(Gst.Rank.PRIMARY)
+
+    if not modes:
+        return _get_video_resolutions_v4l2(device_path)
 
     # Collapse to one entry per resolution, keeping its fastest framerate.
     fastest = {}

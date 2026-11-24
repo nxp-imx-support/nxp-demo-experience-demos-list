@@ -462,7 +462,8 @@ class PersonDetectionHandler:
 
 
 class PersonDetectionPipeline:
-    def __init__(self, camera_path, model_path, labels_path, boxes_path):
+    def __init__(self, camera_path, model_path, labels_path, boxes_path,
+                 custom="Delegate:XNNPACK,NumThreads=5"):
         """Initialize the person detection pipeline with configurable parameters"""
         
         # Set environment variables
@@ -473,6 +474,7 @@ class PersonDetectionPipeline:
         # Configuration from GUI
         self.camera_path = camera_path
         self.model_path = model_path
+        self.custom = custom
         self.labels_path = labels_path
         self.boxes_path = boxes_path
         
@@ -519,7 +521,7 @@ class PersonDetectionPipeline:
                            tensor_filter name=model_inference 
                                framework=tensorflow-lite 
                                model={self.model_path} 
-                               custom=Delegate:XNNPACK,NumThreads=5 ! 
+                               custom={self.custom} ! 
                            tensor_decoder 
                                mode=bounding_boxes 
                                option1=mobilenet-ssd 
@@ -1163,8 +1165,12 @@ class NNStreamerLauncher:
         model = self.npu_tflite_model
         if backend == "GPU":
             model = self.tflite_model
+        # Neutron-compiled models contain NeutronGraph custom ops, which only
+        # the Neutron external delegate can prepare. XNNPACK rejects them.
+        custom = "Delegate:XNNPACK,NumThreads=5"
         if self.platform == "i.MX95" and backend == "NPU":
             model = self.neutron_tflite_model
+            custom = "Delegate:External,ExtDelegateLib:libneutron_delegate.so"
         if backend == "NPU" and self.platform == "i.MX93":
             model = self.vela_tflite_model
 
@@ -1185,7 +1191,8 @@ class NNStreamerLauncher:
                 camera_path=camera_path,
                 model_path=model,
                 labels_path=self.labels,
-                boxes_path=self.boxes_file
+                boxes_path=self.boxes_file,
+                custom=custom,
             )
 
             # Start the pipeline in a separate thread

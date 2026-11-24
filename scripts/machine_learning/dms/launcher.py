@@ -9,6 +9,7 @@ This script launches the i.MX DMS demo using a GUI
 
 import os
 import sys
+import json
 import subprocess
 import threading
 import time
@@ -25,6 +26,12 @@ import utils
 
 cur_path = os.path.dirname(os.path.abspath(__file__))
 
+LIBCAMERA_MATCH_LIST = "nxp/neo,imx8-isi,uvcvideo"
+""" Pipeline handlers libcamera is allowed to use.
+
+NOTE the USB handler is named "uvcvideo", not "uvc". libcamera matches
+factory names exactly, so writing "uvc" silently excludes USB cameras. """
+
 
 def threaded(fn):
     """
@@ -35,6 +42,114 @@ def threaded(fn):
         threading.Thread(target=fn, args=args, kwargs=kwargs).start()
 
     return wrapper
+
+
+def get_pipewire_cameras():
+    """Return [(node_name, device_tree_path, description), ...] for usable
+    libcamera camera nodes exposed by PipeWire.
+
+    PipeWire holds the single libcamera CameraManager, which is what allows
+    DMS and OMS to run as separate processes on the same camera: libcamera
+    permits one CameraManager per process, and the nxp/neo pipeline handler
+    takes exclusive ownership of the ISP.
+
+    A node can exist yet advertise an EMPTY format list, in which case
+    pipewiresrc cannot stream from it and fails with the misleading error
+    "target not found". That happens when wireplumber cannot load the
+    platform's libcamera IPA. Nodes are therefore filtered on their format
+    count, not just on being present.
+
+    node.name is derived from the device tree, so it is stable across
+    reboots. The numeric node id and object.serial are NOT.
+    """
+    cameras = []
+
+    env = os.environ.copy()
+    env.setdefault("XDG_RUNTIME_DIR", "/run/user/0")
+
+    try:
+        result = subprocess.run(
+            ["pw-dump"], capture_output=True, text=True,
+            timeout=5, env=env)
+
+        if result.returncode != 0:
+            print("No PipeWire cameras: pw-dump failed", flush=True)
+            return cameras
+
+        for obj in json.loads(result.stdout):
+            info = obj.get("info") or {}
+            props = info.get("props") or {}
+
+            if props.get("media.class") != "Video/Source":
+                continue
+            if props.get("device.api") != "libcamera":
+                continue
+
+            name = props.get("node.name")
+            if not name:
+                continue
+
+            formats = (info.get("params") or {}).get("EnumFormat") or []
+
+            if not formats:
+                print(f"Skipping PipeWire node {name}: no formats. Check "
+                      "that wireplumber can load the libcamera IPA.",
+                      flush=True)
+                continue
+
+            cameras.append((
+                name,
+                props.get("api.libcamera.path", ""),
+                props.get("node.description", "camera"),
+            ))
+
+    except (subprocess.SubprocessError, OSError, ValueError) as error:
+        print(f"PipeWire camera enumeration failed: {error}", flush=True)
+
+    return sorted(cameras)
+
+
+def get_libcamera_cameras():
+    """Return libcamera cameras that are NOT handled by UVC.
+
+    UVC cameras already appear through utils.get_video_devices() as
+    /dev/videoX, so listing them here as well would duplicate them.
+    """
+    cameras = []
+
+    env = os.environ.copy()
+    env["LIBCAMERA_PIPELINES_MATCH_LIST"] = LIBCAMERA_MATCH_LIST
+
+    try:
+        import re
+
+        result = subprocess.run(
+            ["cam", "-l"], capture_output=True, text=True,
+            timeout=8, env=env)
+
+        output = result.stdout + "\n" + result.stderr
+        output = re.sub(
+            r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])", "", output)
+
+        handlers = dict(re.findall(
+            r"Adding camera\s+'([^']+)'\s+for pipeline handler\s+([^\s\r\n]+)",
+            output))
+
+        for index, label, path in re.findall(
+                r"^\s*(\d+)\s*:\s*(.*?)\s+\((/[^)\r\n]+)\)\s*$",
+                output, re.MULTILINE):
+            path = path.strip()
+            handler = handlers.get(path, "unknown")
+
+            if handler == "uvcvideo":
+                continue
+
+            cameras.append((int(index), label.strip(), path, handler))
+
+    except (subprocess.SubprocessError, OSError) as error:
+        print(f"libcamera camera enumeration failed: {error}", flush=True)
+
+    return cameras
 
 
 class ImxDMSLauncher:
@@ -71,7 +186,7 @@ class ImxDMSLauncher:
         self.platform = None
         self.cache_enable = ""
 
-        # Check target (i.MX 8M Plus vs i.MX 93)
+        # Identify Neutron SoCs explicitly; their compiled models are not interchangeable.
         if os.path.exists("/usr/lib/libvx_delegate.so"):
             self.platform = "i.MX8MP"
             self.cache_enable = (
@@ -84,7 +199,9 @@ class ImxDMSLauncher:
             soc_id = subprocess.check_output(
                 ["cat", "/sys/devices/soc0/soc_id"]
             ).decode("utf-8").strip()
-            if "i.MX952" in soc_id:
+            if soc_id == "i.MX937":
+                self.platform = "i.MX937"
+            elif "i.MX952" in soc_id:
                 self.platform = "i.MX952"
             else:
                 self.platform = "i.MX95"
@@ -101,6 +218,8 @@ class ImxDMSLauncher:
             self.info_image = "imx95_dms_info.jpeg"
         elif self.platform == "i.MX952":
             self.info_image = "imx952_dms_info.jpeg"
+        elif self.platform == "i.MX937":
+            self.info_image = "imx937_dms_info.jpeg"
         else:
             print("Target is not supported!")
             sys.exit()
@@ -111,22 +230,61 @@ class ImxDMSLauncher:
         self.iris_landmark_model = "iris_landmark_ptq.tflite"
         self.smk_call_detection_model = "yolov4_tiny_smk_call.tflite"
 
-        # Obtain available devices
+        # Obtain available devices.
+        #
+        # Each entry maps the label shown in the combo box to the
+        # (cam_type, device) pair dms_demo.py needs, so the camera backend
+        # travels with the selection instead of being guessed later.
+        self.device_map = {}
+        labels = []
+
         # get_video_devices() filters out nodes that cannot capture: a USB webcam
         # adds a metadata-only node, and the i.MX ISI capture node exists even
         # when no sensor is fitted. Selecting either makes the pipeline fail at
         # start-up, so they must not appear in the list.
-        devices = []
         for device in utils.get_video_devices():
-            devices.append(device)
+            self.device_map[device] = ("v4l2", device)
+            labels.append(device)
 
-        for device in devices:
-            self.sources_list.append_text(device)
+        # CSI cameras reachable through libcamera directly. Only one process
+        # at a time can use these, so prefer the PipeWire entry below when
+        # DMS and OMS have to run together.
+        for index, cam_label, path, handler in get_libcamera_cameras():
+            label = f"libcamera{index}: {cam_label} [{handler}]"
+            self.device_map[label] = ("libcamera", path)
+            labels.append(label)
+            print(f"{label} -> libcamera:{path}", flush=True)
+
+        # PipeWire cameras last, so the existing "select the final entry"
+        # behaviour below preselects one when available without having to
+        # change that rule. PipeWire is the path that lets DMS and OMS share
+        # a sensor. Node names are discovered at startup, so nothing is
+        # hardcoded and this works with any sensor on any bus.
+        for node_name, dt_path, description in get_pipewire_cameras():
+            # every sensor on a board tends to report the same
+            # node.description, so the device-tree path is the only useful
+            # discriminator between two identical cameras
+            location = dt_path.split("/")[3] if "/" in dt_path else node_name
+            label = f"PipeWire: {description} [{location}]"
+            self.device_map[label] = ("pipewire", node_name)
+            labels.append(label)
+            print(f"{label} -> pipewire:{node_name}", flush=True)
+
+        for label in labels:
+            self.sources_list.append_text(label)
 
         # Guard the index: set_active(-1) on an empty list clears the selection
         # instead of choosing anything, which used to hide the "no camera" case.
-        if devices:
-            self.sources_list.set_active(len(devices) - 1)
+        if labels:
+            self.sources_list.set_active(len(labels) - 1)
+        else:
+            self.sources_list.append_text("No camera found")
+            self.sources_list.set_active(0)
+            self.status_bar.set_text(
+                "No usable camera found.\n"
+                "If a PipeWire camera was skipped for having no formats, "
+                "check that wireplumber can load the libcamera IPA."
+            )
 
         # Obtain backend
         self.backend_list.append_text("NPU")
@@ -191,15 +349,21 @@ class ImxDMSLauncher:
         # Disable widgets on the main thread
         self.set_widgets_sensitive(False)
 
-        device = self.sources_list.get_active_text()
+        label = self.sources_list.get_active_text()
         backend = self.backend_list.get_active_text()
         resolution = self.resolution_list.get_active_text()
 
-        self._start_worker(device, backend, resolution)
+        # Resolve the camera backend here, still on the main thread, so the
+        # worker never has to touch a widget.
+        cam_type, device = self.device_map.get(label, ("v4l2", label))
+
+        print(f"Selected camera: {label} -> {cam_type}: {device}", flush=True)
+
+        self._start_worker(device, cam_type, backend, resolution)
         return True
 
     @threaded
-    def _start_worker(self, device, backend, resolution):
+    def _start_worker(self, device, cam_type, backend, resolution):
         """
         Worker function to start and run i.MX DMS demo off the main thread
         """
@@ -224,27 +388,17 @@ class ImxDMSLauncher:
         info_image_s = utils.download_file(self.info_image)
         download_result.append(info_image_s)
 
-        # Download neutron converted models for i.MX95
-        if self.platform == "i.MX95":
-            face_detection_neutron_model = utils.download_file("face_detection_ptq_neutron.tflite")
-            download_result.append(face_detection_neutron_model)
-            face_landmark_neutron_model = utils.download_file("face_landmark_ptq_neutron.tflite")
-            download_result.append(face_landmark_neutron_model)
-            iris_landmark_neutron_model = utils.download_file("iris_landmark_ptq_neutron.tflite")
-            download_result.append(iris_landmark_neutron_model)
-            smk_call_detection_neutron_model = utils.download_file("yolov4_tiny_smk_call_neutron.tflite")
-            download_result.append(smk_call_detection_neutron_model)
-
-        # Download neutron converted models for i.MX952
-        if self.platform == "i.MX952":
-            face_detection_neutron_model = utils.download_file("face_detection_ptq_neutron_952.tflite")
-            download_result.append(face_detection_neutron_model)
-            face_landmark_neutron_model = utils.download_file("face_landmark_ptq_neutron_952.tflite")
-            download_result.append(face_landmark_neutron_model)
-            iris_landmark_neutron_model = utils.download_file("iris_landmark_ptq_neutron_952.tflite")
-            download_result.append(iris_landmark_neutron_model)
-            smk_call_detection_neutron_model = utils.download_file("yolov4_tiny_smk_call_neutron_952.tflite")
-            download_result.append(smk_call_detection_neutron_model)
+        if self.platform in ("i.MX95", "i.MX952", "i.MX937") and backend == "NPU":
+            suffix = "" if self.platform == "i.MX95" else "_" + self.platform[4:]
+            for model in (
+                "face_detection_ptq",
+                "face_landmark_ptq",
+                "iris_landmark_ptq",
+                "yolov4_tiny_smk_call",
+            ):
+                download_result.append(
+                    utils.download_file(f"{model}_neutron{suffix}.tflite")
+                )
 
         # Handle errors during download if present
         if -1 in download_result:
@@ -460,6 +614,12 @@ class ImxDMSLauncher:
         )
 
         try:
+            # pw-dump and pipewiresrc both need XDG_RUNTIME_DIR to find the
+            # PipeWire socket, and libcamera needs the handler match list.
+            env = os.environ.copy()
+            env["LIBCAMERA_PIPELINES_MATCH_LIST"] = LIBCAMERA_MATCH_LIST
+            env.setdefault("XDG_RUNTIME_DIR", "/run/user/0")
+
             subprocess.run(
                 self.cache_enable
                 + "python3 "
@@ -467,6 +627,8 @@ class ImxDMSLauncher:
                 + "/dms_demo.py"
                 + " --device="
                 + device
+                + " --cam_type="
+                + cam_type
                 + " --backend="
                 + backend
                 + " --model_path=/opt/gopoint-apps/downloads"
@@ -475,6 +637,7 @@ class ImxDMSLauncher:
                 shell=True,
                 check=True,
                 capture_output=True,
+                env=env,
             )
         except subprocess.CalledProcessError as e:
             print(f"Error running DMS demo: {e}")

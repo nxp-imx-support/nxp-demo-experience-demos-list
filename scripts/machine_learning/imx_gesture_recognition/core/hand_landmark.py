@@ -78,8 +78,8 @@ class HandLandmark:
             center=None,
             dims=None,
             rotation=None,
-            score=float(score),
-            handedness=float(handedness),
+            score=float(np.squeeze(score)),
+            handedness=float(np.squeeze(handedness)),
             landmarks=landmarks,
         )
 

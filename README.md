@@ -3,7 +3,7 @@
 [![License badge](https://img.shields.io/badge/License-Proprietary-red)](./LICENSE.txt)
 [![Target badge](https://img.shields.io/badge/Target-i.MX_Applications_Processors-blue)](https://www.nxp.com/products/processors-and-microcontrollers/arm-processors/i-mx-applications-processors:IMX_HOME)
 ![Language badge](https://img.shields.io/badge/Language-Python-yellow)
-![Version badge](https://img.shields.io/badge/Version-5.0-green)
+![Version badge](https://img.shields.io/badge/Version-5.1-green)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
 > **NOTE:** The NXP Demo Experience is now GoPoint for i.MX Applications Processors.
@@ -53,7 +53,7 @@ launcher application itself lives in a separate repository. See
 
 - Demo catalog (`demos.json`) that defines every example, its target compatibility, icon, screenshot, and
   description. The catalog holds 69 entries across 6 categories.
-- Download manifest (`downloads.json`) that maps 60 required models, labels, videos, images, and audio
+- Download manifest (`downloads.json`) that maps 65 required models, labels, videos, images, and audio
   clips to download URLs with SHA-1 checksums.
 - Python and shell implementations for each example application, grouped by domain: 62 Python modules and
   17 shell scripts.
@@ -64,20 +64,36 @@ launcher application itself lives in a separate repository. See
 
 ## Release Information
 
-This README documents the `lf-6.18.37_2.1.0` (2026Q3) release. GoPoint ships as four coordinated
+This README documents the `lf-6.18.54_2.2.0` (2026Q4) release. GoPoint ships as four coordinated
 repositories, which must be used together at matching release branches.
 
 | Component | Repository | Release branch |
 |---|---|---|
-| Launcher application | `nxp-demo-experience` | `lf-6.18.37_2.1.0` |
-| Example applications package | `nxp-demo-experience-demos-list` | `lf-6.18.37_2.1.0` |
-| Models, media, and patches | `nxp-demo-experience-assets` | `lf-6.18.37_2.1.0` |
-| Yocto meta layer | `meta-nxp-demo-experience` | `wrynose-6.18.37-2.1.0` |
+| Launcher application | `nxp-demo-experience` | `lf-6.18.54_2.2.0` |
+| Example applications package | `nxp-demo-experience-demos-list` | `lf-6.18.54_2.2.0` |
+| Models, media, and patches | `nxp-demo-experience-assets` | `lf-6.18.54_2.2.0` |
+| Yocto meta layer | `meta-nxp-demo-experience` | `wrynose-6.18.54-2.2.0` |
 
-The package version recorded in [SW-Content-Register.txt](./SW-Content-Register.txt) is `5.0`.
+The package version recorded in [SW-Content-Register.txt](./SW-Content-Register.txt) is `5.1`.
 
-> **NOTE:** Links in this file that point at the `lf-6.18.37_2.1.0` and `wrynose-6.18.37-2.1.0` branches
+> **NOTE:** Links in this file that point at the `lf-6.18.54_2.2.0` and `wrynose-6.18.54-2.2.0` branches
 > of the public GitHub mirror resolve only after those release branches are published to the mirror.
+
+### Changes in the lf-6.18.54_2.2.0 release
+
+- Added the File Browser utility example.
+- Added i.MX 937 support for the 11 GLES2 GPU examples using their 1280x720 variants.
+- DMS also supports i.MX 937 with dedicated Neutron models compiled using eIQ Neutron SDK 3.3.0.
+  See [DMS on i.MX 937](#dms-on-imx-937) for deployment and validation requirements.
+- Removed the Video To Texture, CAN Car Navigation, and Wi-Fi Selector examples. Wi-Fi configuration is
+  available from the GoPoint home page. The catalog now holds 67 unique IDs.
+- Asset manifest retargeted: every `downloads.json` URL that resolves to the assets repository now points
+  at the `lf-6.18.54_2.2.0` branch, and the SHA-1 checksums were refreshed for the i.MX 95 and i.MX 952
+  models recompiled with eIQ Neutron SDK 3.3.0.
+- Bug fixes: the 4K Object Detection example now uses the Neutron delegate for the i.MX 95 NPU model,
+  the Gesture Recognition example handles the score and handedness tensors correctly, downloads from
+  Wikimedia now succeed, camera (MIPI-CSI) device detection was corrected and a V4L2 fallback was added,
+  and the `imx937_dms_info.jpeg` checksum was corrected.
 
 ### Changes in the lf-6.18.37_2.1.0 release
 
@@ -110,15 +126,16 @@ The table below is generated from the catalog in `demos.json`.
 |---|---|---:|
 | GPU | OpenVG 2D, GLES2 | 27 |
 | Machine Learning | NNStreamer, TFLite, OpenCV, Low Power, Snoring Detection | 21 |
-| Multimedia | GStreamer, Video Processing, ISP, Audio, Legacy | 13 |
+| Multimedia | GStreamer, Video Processing, ISP, Audio, Legacy | 12 |
 | NPU | ARA240 | 4 |
-| Communication | CAN Bus, Wi-Fi, TSN Qbv | 3 |
+| Communication | TSN Qbv | 1 |
 | Security | ELE | 1 |
-| **Total** | | **69** |
+| Utilities | File Browser | 1 |
+| **Total** | | **67** |
 
 Representative examples include Image Classification, Object Detection, Face Detection, ML Benchmark,
 Face Recognition, DMS, i.MX Gesture Recognition, Camera using VPU, ISP Control, Audio Record, Audio Play,
-Smart Kitchen, E-Bike, EdgeLock Secure Enclave, CAN Car Navigation, Wi-Fi Selector, TSN 802.1Qbv,
+Smart Kitchen, E-Bike, EdgeLock Secure Enclave, TSN 802.1Qbv,
 Tiger G2D, Cover Flow, Ara2 Vision Examples, LLM Edge Studio, and VLM Edge Studio.
 
 For the authoritative list and per-example instructions, see the
@@ -127,12 +144,13 @@ For the authoritative list and per-example instructions, see the
 ## Supported SoCs per Application
 
 The table below lists the applications provided directly by this repository and the SoCs each one
-supports, as recorded in the `compatible` field of `demos.json` on the `lf-6.18.37_2.1.0` branch.
+supports, as recorded in the `compatible` field of `demos.json` on the `lf-6.18.54_2.2.0` branch.
 
 > **NOTE:** Each chip listed here indicates support for the EVK and the FRDM board, where applicable.
 
-The catalog uses 13 distinct SoC identifiers: `imx7ulp`, `imx8mq`, `imx8mm`, `imx8mn`, `imx8mp`,
-`imx8ulp`, `imx8qxpc0mek`, `imx8qmmek`, `imx91`, `imx93`, `imx943`, `imx95`, and `imx952`.
+The catalog uses 14 distinct SoC identifiers: `imx7ulp`, `imx8mq`, `imx8mm`, `imx8mn`, `imx8mp`,
+`imx8ulp`, `imx8qxpc0mek`, `imx8qmmek`, `imx91`, `imx93`, `imx937`, `imx943`, `imx95`, and `imx952`.
+The i.MX 937 GPU entries additionally list the launcher hostname alias `imx937frdm`.
 
 | Demo | Supported SoCs |
 |---|---|
@@ -140,8 +158,7 @@ The catalog uses 13 distinct SoC identifiers: `imx7ulp`, `imx8mq`, `imx8mm`, `im
 | Audio Record | i.MX 7ULP |
 | Audio Play | i.MX 7ULP |
 | Camera using VPU | i.MX 8MP |
-| CAN Demo | i.MX 8MP, i.MX 93, i.MX 943 |
-| DMS | i.MX 8MP, i.MX 93, i.MX 95, i.MX 952 |
+| DMS | i.MX 8MP, i.MX 93, i.MX 95, i.MX 952, i.MX 937 |
 | Face Recognition | i.MX 8MP |
 | i.MX Gesture Recognition | i.MX 8MP, i.MX 93 |
 | i.MX 91 Snoring Detection | i.MX 91 |
@@ -178,24 +195,22 @@ applications, their source package, and their supported SoCs.
 | Semantic Segmentation | `nxp-nnstreamer-examples` | i.MX 8MP, i.MX 93, i.MX 95 |
 | i.MX Smart Fitness | `imx-smart-fitness` | i.MX 8MP, i.MX 93 |
 | Smart Kitchen | `smart-kitchen` | i.MX 8MM, i.MX 8MP, i.MX 93 |
-| Video To Texture Demo | `imx-video-to-texture` | Unsupported this release |
 | i.MX Multimedia Player | `imx-voiceplayer` | i.MX 8MM, i.MX 8MP, i.MX 93 |
-| Bloom | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 95, i.MX 952 |
-| Blur | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
-| EightLayerBlend | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
-| FractalShader | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
-| LineBuilder101 | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
-| Mapping | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
-| Mapping Refraction | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
-| Model Loader | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
-| S03_Transform | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
-| S04_Projection | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
-| S06_Texturing | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952 |
+| Bloom | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 95, i.MX 952, i.MX 937 |
+| Blur | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
+| EightLayerBlend | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
+| FractalShader | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
+| LineBuilder101 | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
+| Mapping | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
+| Mapping Refraction | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
+| Model Loader | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
+| S03_Transform | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
+| S04_Projection | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
+| S06_Texturing | `gtec-demo-framework` | i.MX 7ULP, i.MX 8MQ, i.MX 8MM, i.MX 8MN, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP, i.MX 95, i.MX 952, i.MX 937 |
 | Cover Flow | `imx-gpu-viv` | i.MX 7ULP, i.MX 8ULP |
 | Vivante Launcher | `imx-gpu-viv` | i.MX 7ULP, i.MX 8QXP C0 MEK, i.MX 8QM MEK, i.MX 8MP, i.MX 8ULP |
 | Vivante Tutorial | `imx-gpu-viv` | i.MX 7ULP, i.MX 8ULP |
 | Video Rotation | `imx-camera-rotation` | i.MX 8MM, i.MX 8MP, i.MX 8ULP |
-| Wi-Fi Selector | `imx-wifi-selector` | i.MX 93 |
 | Ara2 Vision Examples | `ara2-vision-examples` | i.MX 8MP, i.MX 95 |
 | LLM Edge Studio | `llm-edge-studio` | i.MX 8MP, i.MX 95 |
 | VLM Edge Studio | `vlm-edge-studio` | i.MX 8MP, i.MX 95 |
@@ -215,12 +230,10 @@ rather than to a branch name here.
 | `nxp-nnstreamer-examples` | [nxp-imx/nxp-nnstreamer-examples](https://github.com/nxp-imx/nxp-nnstreamer-examples) |
 | `imx-smart-fitness` | [nxp-imx-support/imx-smart-fitness](https://github.com/nxp-imx-support/imx-smart-fitness) |
 | `smart-kitchen` | [nxp-imx-support/smart-kitchen](https://github.com/nxp-imx-support/smart-kitchen) |
-| `imx-video-to-texture` | [nxp-imx-support/imx-video-to-texture](https://github.com/nxp-imx-support/imx-video-to-texture) |
 | `imx-voiceplayer` | [nxp-imx-support/imx-voiceplayer](https://github.com/nxp-imx-support/imx-voiceplayer) |
 | `gtec-demo-framework` | Provided by the i.MX BSP |
 | `imx-gpu-viv` | Closed source. Provided by the i.MX BSP |
 | `imx-camera-rotation` | [nxp-imx-support/imx-camera-rotation](https://github.com/nxp-imx-support/imx-camera-rotation) |
-| `imx-wifi-selector` | [nxp-imx-support/imx-wifi-selector](https://github.com/nxp-imx-support/imx-wifi-selector) |
 | `ara2-vision-examples` | [nxp-imx-support/ara2-vision-examples](https://github.com/nxp-imx-support/ara2-vision-examples) |
 | `llm-edge-studio` | [nxp-imx-support/llm-edge-studio](https://github.com/nxp-imx-support/llm-edge-studio) |
 | `smart-device-gateway` | [nxp-imx-support/smart-device-gateway](https://github.com/nxp-imx-support/smart-device-gateway) |
@@ -231,14 +244,14 @@ rather than to a branch name here.
 ```text
 nxp-demo-experience-demos-list/
 ├── demos.json                  # Demo catalog consumed by the GoPoint launcher (69 entries)
-├── downloads.json              # Model and label download manifest with URLs and SHA-1 checksums (60 entries)
+├── downloads.json              # Model and label download manifest with URLs and SHA-1 checksums (65 entries)
 ├── scripts/                    # Example application implementations (62 .py, 17 .sh)
 │   ├── audio/                  # audio_playback, voice
-│   ├── communication/          # TSN-Qbv, car_navigation
+│   ├── communication/          # TSN-Qbv
 │   ├── machine_learning/       # nnstreamer, dms, ml_benchmark, ml_gateway, low_power_ml,
 │   │                           #   imx_gesture_recognition, imx_smart_fitness,
 │   │                           #   selfie_segmenter, snoring_detection, face_recognition.py
-│   ├── multimedia/             # gstreamer, imx_video_to_texture, imx_voiceplayer, smart_kitchen
+│   ├── multimedia/             # gstreamer, imx_voiceplayer, smart_kitchen
 │   ├── opengl/                 # vivante_cover_flow.sh, vivante_tutorial7.sh
 │   ├── run_tui.sh              # TUI launcher helper
 │   └── utils.py                # Shared Python helpers (downloads, camera discovery)
@@ -352,10 +365,10 @@ requirements.
    cd nxp-demo-experience-demos-list
    ```
 
-2. Check out the branch that matches your BSP release. Use the `lf-6.18.37_2.1.0` release branch.
+2. Check out the branch that matches your BSP release. Use the `lf-6.18.54_2.2.0` release branch.
 
    ```bash
-   git checkout lf-6.18.37_2.1.0
+   git checkout lf-6.18.54_2.2.0
    ```
 
 3. Confirm the working tree state.
@@ -427,7 +440,7 @@ Two JSON files drive the behavior of this package.
 | `name` | Display name shown in the launcher |
 | `id` | Stable identifier for the example. All 69 IDs in the catalog are unique |
 | `executable` | Command the launcher runs, for example a `python3` invocation under `/opt/gopoint-apps/scripts/` |
-| `compatible` | Comma-separated list of supported SoCs, for example `imx8mp, imx93, imx8mm, imx8qmmek, imx95` |
+| `compatible` | Comma-separated list of supported SoC identifiers and launcher hostname aliases, for example `imx937, imx937frdm` |
 | `screenshot` | Image file in `screenshot/` shown on the detail page |
 | `icon` | Icon file in `icon/` shown in the launcher grid |
 | `description` | Explanatory text shown in the launcher |
@@ -449,14 +462,14 @@ Example entry, taken from `demos.json`:
 ### downloads.json
 
 `downloads.json` lists the models, labels, videos, images, and audio clips an example may need at run
-time. It holds 60 entries. Each entry uses the following fields.
+time. It holds 65 entries. Each entry uses the following fields.
 
 | Field | Purpose |
 |---|---|
 | `name` | File name used for the cached copy under `/opt/gopoint-apps/downloads` |
 | `url` | Primary download URL |
 | `alt_url` | Fallback URL, tried only if the primary download fails. Empty for most entries |
-| `sha` | SHA-1 checksum used to verify the downloaded file. Present for all 60 entries |
+| `sha` | SHA-1 checksum used to verify the downloaded file. Present for all 65 entries |
 
 ```json
 {
@@ -464,16 +477,16 @@ time. It holds 60 entries. Each entry uses the following fields.
     {
       "name": "coco_labels.txt",
       "url": "https://github.com/google-coral/test_data/raw/master/coco_labels.txt",
-      "alt_url": "https://github.com/nxp-imx-support/nxp-demo-experience-assets/raw/lf-6.18.37_2.1.0/models/coco_labels.txt",
+      "alt_url": "https://github.com/nxp-imx-support/nxp-demo-experience-assets/raw/lf-6.18.54_2.2.0/models/coco_labels.txt",
       "sha": "52852394f9acf1faa39526a5f010e89a17f91f98"
     }
   ]
 }
 ```
 
-Of the 60 entries, 54 have a primary URL that already points at the
+Of the 65 entries, 59 have a primary URL that points at the
 [assets repository](https://github.com/nxp-imx-support/nxp-demo-experience-assets) on the
-`lf-6.18.37_2.1.0` branch, so no fallback is needed and `alt_url` is left empty. The remaining 6 entries
+`lf-6.18.54_2.2.0` branch, so no fallback is needed and `alt_url` is left empty. The remaining 6 entries
 fetch from an upstream third party, and 5 of those carry an `alt_url` that mirrors the file from the
 assets repository.
 
@@ -486,7 +499,7 @@ pair for a given release.
 > `models/face_detection_ptq_neutron_95.tflite` from the assets repository, because the assets repository
 > renamed the i.MX 95 Neutron models to a `_neutron_95` suffix. Scripts that request the historical
 > `*_neutron.tflite` name therefore keep working. The i.MX 952 models are requested under their own
-> `*_neutron_952.tflite` names.
+> `*_neutron_952.tflite` names. The i.MX 937 models similarly use `*_neutron_937.tflite`.
 
 ## Building the Project
 
@@ -571,7 +584,7 @@ python3 -c "import json; d=json.load(open('demos.json')); [print(x['name']) for 
 | Task | Command |
 |---|---|
 | Clone the repository | `git clone https://github.com/nxp-imx-support/nxp-demo-experience-demos-list.git` |
-| Switch to the release branch | `git checkout lf-6.18.37_2.1.0` |
+| Switch to the release branch | `git checkout lf-6.18.54_2.2.0` |
 | Check working tree state | `git status` |
 | Fetch the latest changes | `git pull` |
 | Format Python sources | `black scripts/` |
@@ -589,8 +602,7 @@ python3 -c "import json; d=json.load(open('demos.json')); [print(x['name']) for 
 | Issue | Workaround |
 |---|---|
 | `scripts/run_tui.sh` calls `/usr/bin/demoexperience`, which no longer exists. The `imx-gopoint` recipe installs the launcher as `/usr/bin/gopoint` | Run `mkdir -p /opt/gopoint-apps/downloads` followed by `gopoint tui` instead of using the helper script |
-| Video To Texture Demo is listed in the catalog but marked unsupported for this release | None. The entry is retained for continuity and will not launch |
-| Links to the `lf-6.18.37_2.1.0` branch return 404 before the release branch is published | Wait until the release branch is published |
+| Links to the `lf-6.18.54_2.2.0` branch return 404 before the release branch is published | Wait until the release branch is published |
 
 ## Troubleshooting
 
@@ -629,7 +641,7 @@ supported channel for this project.
 When you report an issue with an example application, include the following so it can be reproduced:
 
 - Your board and SoC, for example i.MX 95 EVK.
-- The BSP release you are running, for example `lf-6.18.37_2.1.0`.
+- The BSP release you are running, for example `lf-6.18.54_2.2.0`.
 - The branch of this repository that you are using.
 - The example name and its `id` from `demos.json`.
 - The exact command from the `executable` field that you ran, and the full console output.

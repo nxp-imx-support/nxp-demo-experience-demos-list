@@ -1,2 +1,0 @@
-python-can == 4.5.0
-canopen == 2.3.0
